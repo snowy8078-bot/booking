@@ -37,7 +37,7 @@
   .admin-toggle{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--g50)}
   .legend{display:flex;gap:12px;font-size:12px;color:var(--g50);flex-wrap:wrap}
   .legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
-  .lg-p::before{background:var(--sand)} .lg-a::before{background:var(--green)} .lg-r::before{background:var(--g20)}
+  .lg-p::before{background:var(--sand)} .lg-ok::before{background:var(--green);border-radius:50%} .lg-a::before{background:var(--green)} .lg-r::before{background:var(--g20)}
 
   /* 週曆表格 */
   .grid-wrap{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:10px}
@@ -96,6 +96,7 @@
   .field{margin-bottom:12px}
   .field label{display:block;font-size:12px;color:var(--g50);margin-bottom:4px;font-weight:600}
   .field input,.field select,.field textarea{width:100%}
+  .field input[type=checkbox],.field input[type=radio]{width:auto;margin:0;flex:none}
   .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
   .slot-picks{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}
   .slot-picks label{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--g80);font-weight:400;border:1px solid var(--line);border-radius:6px;padding:6px 8px;cursor:pointer}
@@ -121,6 +122,23 @@
     .row2{grid-template-columns:1fr}
     nav{margin-left:0;width:100%}
   }
+  /* 缺資料警示 */
+  .chip.missing{background:#FFE1D9;border-left:4px solid #E03B1F;color:#8E1D0B}
+  .chip.missing b{color:#B3260E}
+  .miss{display:inline-block;margin:3px 4px 0 0;padding:1px 7px;border-radius:4px;background:#E03B1F;color:#fff;font-size:11px;font-weight:700;letter-spacing:.5px}
+  td.slot:has(.chip.missing){background:#FFF4F1}
+  .miss-picks{display:flex;gap:8px}
+  .miss-picks label{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:6px;padding:6px 12px;font-size:13px;font-weight:400;color:var(--g80);cursor:pointer}
+  .miss-picks label:has(input:checked){border-color:#E03B1F;background:#FFE1D9;color:#B3260E;font-weight:700}
+  /* 主管核可 */
+  .okbadge{display:inline-flex;align-items:center;gap:3px;margin:4px 4px 0 0;padding:2px 8px;border-radius:10px;background:var(--green);color:#fff;font-size:11.5px;font-weight:700}
+  .okbtn{margin:4px 4px 0 0;padding:2px 9px;border-radius:10px;border:1.5px dashed var(--green);background:#fff;color:var(--green);font-size:11.5px;font-weight:700;cursor:pointer}
+  .okbtn:hover{background:var(--green);color:#fff;border-style:solid}
+  .approve-toggle{border:1px solid var(--green);background:#fff;color:var(--green);border-radius:6px;padding:7px 12px;font-size:13px;cursor:pointer;font-weight:600}
+  .approve-toggle.on{background:var(--green);color:#fff}
+  .approve-box{border:1px solid var(--line);border-radius:8px;padding:10px 12px;background:#F6F7F1;display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px}
+  .approve-box .spacer{flex:1}
+  .lg-m::before{background:#E03B1F}
   /* 預覽按鈕 */
   .pv{display:inline-flex;align-items:center;gap:3px;margin-top:4px;padding:2px 8px;border-radius:10px;background:#fff;border:1px solid var(--green);color:var(--green);font-size:11.5px;font-weight:600;text-decoration:none;line-height:1.5}
   .pv:hover{background:var(--green);color:#fff}
@@ -219,8 +237,9 @@
       <input type="date" id="jumpDate" title="跳到指定日期">
       <button class="btn" id="reloadBtn" title="重新整理">⟳</button>
       <span class="spacer"></span>
-      <div class="legend"><span class="lg-p">待確認</span><span class="lg-a">已排定</span><span class="lg-r">退回</span></div>
+      <div class="legend"><span class="lg-m">缺資料</span><span class="lg-p">待確認</span><span class="lg-a">已排定</span><span class="lg-r">退回</span></div>
       <button class="btn primary" id="newBooking">＋ 新增預約</button>
+      <button class="approve-toggle" id="approveToggle">主管核可</button>
       <label class="admin-toggle"><input type="checkbox" id="adminMode"> 社群組管理模式</label>
     </div>
     <div class="grid-wrap"><table class="grid" id="grid"></table></div>
@@ -299,7 +318,11 @@
       <div class="field"><label>聯絡人</label><input id="mContact" placeholder="姓名／分機"></div>
       <div class="field"><label>素材／預覽連結</label><div class="link-row"><input id="mLink" placeholder="https://"><a class="pv hidden" id="mLinkOpen" target="_blank" rel="noopener noreferrer">開啟</a></div></div>
     </div>
+    <div class="field"><label>素材狀態（尚未提供請勾選）</label>
+      <div class="miss-picks"><label><input type="checkbox" value="缺圖" class="mMiss"> 缺圖</label><label><input type="checkbox" value="缺文" class="mMiss"> 缺文</label><label><input type="checkbox" value="缺資料" class="mMiss"> 其他缺資料</label></div>
+    </div>
     <div class="field"><label>備註</label><textarea id="mNote" rows="2"></textarea></div>
+    <div class="field hidden" id="mApproveField"><label>主管核可</label><div class="approve-box" id="mApproveBox"></div></div>
     <div class="field admin-only hidden"><label>審核狀態（社群組）</label>
       <div class="status-seg">
         <label><input type="radio" name="mStatus" value="pending"><span>待確認</span></label>
@@ -333,6 +356,15 @@
     <div class="field"><label>管理密碼</label><input type="password" id="adminKeyInput"></div>
     <div class="warnbox" id="adminErr"></div>
     <div class="actions"><button class="btn ghost" id="adminCancel">取消</button><button class="btn primary" id="adminOk">確認</button></div>
+  </div>
+</div>
+<!-- 主管核可密碼 -->
+<div class="overlay" id="approveBox">
+  <div class="modal" style="max-width:380px;margin-top:10vh">
+    <h2>主管核可模式</h2>
+    <div class="field"><label>核可密碼</label><input type="password" id="approveKeyInput"></div>
+    <div class="warnbox" id="approveErr"></div>
+    <div class="actions"><button class="btn ghost" id="approveCancel">取消</button><button class="btn primary" id="approveOk">進入</button></div>
   </div>
 </div>
 <!-- 結果視窗 -->
@@ -377,6 +409,13 @@ function mondayOf(d){ const x=new Date(d); const k=(x.getDay()+6)%7; x.setDate(x
 function esc(s){ return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 function toast(msg){ const t=$('#toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove('show'),2400); }
 function safeUrl(u){ try{ const x=new URL(String(u||'').trim()); return /^https?:$/.test(x.protocol) ? x.href : ''; }catch(_){ return ''; } }
+function missTags(b){ return (b.missing||'').split('、').filter(Boolean).map(m=>`<span class="miss">⚠ ${esc(m)}</span>`).join(''); }
+function okHtml(b){
+  if(b.approvedBy) return `<span class="okbadge" title="${esc(b.approvedAt||'')}">✔ ${esc(b.approvedBy)} OK</span>`;
+  if(approverName && b.status!=='rejected') return `<button class="okbtn" data-approve="${esc(b.id)}">✔ 核可</button>`;
+  return '';
+}
+function chipClass(b){ return `chip ${b.status}${b.missing && b.status!=='rejected' ? ' missing' : ''}`; }
 function pvBtn(b){ const u=safeUrl(b.link); return u ? `<a class="pv" href="${esc(u)}" target="_blank" rel="noopener noreferrer" title="${esc(u)}">🔗 預覽</a>` : ''; }
 function slotLabel(k){ const [p,t]=k.split('|'); return `${p} ${t}`; }
 function ss(k,v){ try{ if(v===undefined) return sessionStorage.getItem(k); if(v===null) sessionStorage.removeItem(k); else sessionStorage.setItem(k,v); }catch(_){ return null; } }
@@ -386,6 +425,7 @@ function ss(k,v){ try{ if(v===undefined) return sessionStorage.getItem(k); if(v=
    ========================================================= */
 let passKey = ss('bk-key') || '';
 let adminKey = '';
+let approveKey = '', approverName = '';
 let isAdmin = false;
 let db = {units:[...DEFAULT_UNITS], slotLimit:1, bookings:[]};
 
@@ -394,7 +434,7 @@ async function api(action, payload={}){
   const res = await fetch(API_URL, {
     method:'POST',
     headers:{'Content-Type':'text/plain;charset=utf-8'},
-    body: JSON.stringify({action, key:passKey, adminKey, ...payload})
+    body: JSON.stringify({action, key:passKey, adminKey, approveKey, ...payload})
   });
   const j = await res.json();
   if(!j.ok){ const err = new Error(j.error || '發生錯誤'); err.conflicts = j.conflicts; throw err; }
@@ -412,6 +452,12 @@ function localApi(action, p){
   switch(action){
     case 'load': return {ok:true, ...d, isAdmin:admin};
     case 'checkAdmin': if(!admin) throw new Error('管理密碼錯誤'); return {ok:true};
+    case 'checkApprover': if(approveKey!=='boss') throw new Error('核可密碼錯誤'); return {ok:true, name:'課長'};
+    case 'approve': case 'unapprove': {
+      if(approveKey!=='boss') throw new Error('需要核可權限');
+      d.bookings = d.bookings.map(b => b.id===p.id ? {...b, approvedBy: action==='approve'?'課長':'', approvedAt: action==='approve'?new Date().toISOString().slice(0,16).replace('T',' '):''} : b);
+      save(); return {ok:true};
+    }
     case 'create': {
       if(!admin){
         const c = p.booking.slots.filter(s => d.bookings.filter(b=>b.date===p.booking.date && b.slots.includes(s) && b.status!=='rejected').length >= d.slotLimit);
@@ -471,6 +517,34 @@ $('#adminOk').onclick = async () => {
   try{ await api('checkAdmin'); $('#adminBox').classList.remove('show'); setAdmin(true); toast('已進入管理模式'); }
   catch(e){ adminKey=''; $('#adminErr').textContent=e.message; $('#adminErr').style.display='block'; }
 };
+/* 主管核可模式 */
+$('#approveToggle').onclick = () => {
+  if(approverName){ setApprover(''); toast('已離開核可模式'); return; }
+  $('#approveErr').style.display='none'; $('#approveKeyInput').value='';
+  $('#approveBox').classList.add('show'); setTimeout(()=>$('#approveKeyInput').focus(),50);
+};
+$('#approveCancel').onclick = () => $('#approveBox').classList.remove('show');
+$('#approveKeyInput').addEventListener('keydown', e => { if(e.key==='Enter') $('#approveOk').click(); });
+$('#approveOk').onclick = async () => {
+  approveKey = $('#approveKeyInput').value.trim();
+  try{ const j = await api('checkApprover'); $('#approveBox').classList.remove('show'); setApprover(j.name); toast(`${j.name}，已進入核可模式`); }
+  catch(e){ approveKey=''; $('#approveErr').textContent=e.message; $('#approveErr').style.display='block'; }
+};
+function setApprover(name){
+  approverName = name; if(!name) approveKey = '';
+  const b = $('#approveToggle'); b.classList.toggle('on', !!name);
+  b.textContent = name ? `核可模式：${name} ✕` : '主管核可';
+  refresh();
+}
+async function doApprove(id, undo){
+  try{
+    await api(undo ? 'unapprove' : 'approve', {id});
+    await reload(true);
+    const b = db.bookings.find(x=>x.id===id);
+    if(editingId===id) openModal({id});
+    toast(undo ? '已撤回核可' : `已核可：${b ? b.topic : ''}`);
+  }catch(e){ showResult(false,'核可失敗', esc(e.message)); }
+}
 function setAdmin(on){
   isAdmin = on; if(!on) adminKey = '';
   $('#adminMode').checked = on;
@@ -509,7 +583,7 @@ function renderDay(){
       const items = db.bookings.filter(b=>b.date===selDay && b.slots.includes(slot));
       const full = items.filter(b=>b.status!=='rejected').length >= db.slotLimit;
       h += `<div class="prow"><span class="t">${t}</span><div class="c">`;
-      items.forEach(b=>{ h += `<div class="chip ${b.status}" data-id="${esc(b.id)}"><b>${esc(b.unit)}・${STATUS_TXT[b.status]}</b>${esc(b.topic)}${pvBtn(b)}</div>`; });
+      items.forEach(b=>{ h += `<div class="${chipClass(b)}" data-id="${esc(b.id)}"><b>${esc(b.unit)}・${STATUS_TXT[b.status]}</b>${esc(b.topic)}<div>${missTags(b)}${pvBtn(b)} ${okHtml(b)}</div></div>`; });
       if(!full || isAdmin) h += `<button class="book-btn" data-date="${selDay}" data-slot="${slot}">＋ 預約這個時段</button>`;
       h += '</div></div>';
     });
@@ -519,6 +593,7 @@ function renderDay(){
 }
 $('#dayView').addEventListener('click', e=>{
   if(e.target.closest('.pv')) return;
+  const ok = e.target.closest('[data-approve]'); if(ok){ doApprove(ok.dataset.approve); return; }
   const tab = e.target.closest('[data-day]'); if(tab){ selDay = tab.dataset.day; renderDay(); return; }
   const chip = e.target.closest('.chip'); if(chip){ openModal({id:chip.dataset.id}); return; }
   const bb = e.target.closest('.book-btn'); if(bb) openModal({date:bb.dataset.date, slot:bb.dataset.slot});
@@ -546,7 +621,7 @@ function renderGrid(){
         const conflict = items.filter(b=>b.status!=='rejected').length > db.slotLimit;
         h += `<td class="slot ${wk?'wkend':''}" data-date="${k}" data-slot="${slot}">`;
         items.forEach(b=>{
-          h += `<div class="chip ${b.status} ${conflict&&b.status!=='rejected'?'conflict':''}" data-id="${esc(b.id)}" title="${esc(b.unit)}｜${esc(b.topic)}｜${STATUS_TXT[b.status]}"><b>${esc(b.unit)}</b>${esc(b.topic)}${pvBtn(b)}</div>`;
+          h += `<div class="${chipClass(b)} ${conflict&&b.status!=='rejected'?'conflict':''}" data-id="${esc(b.id)}" title="${esc(b.unit)}｜${esc(b.topic)}｜${STATUS_TXT[b.status]}"><b>${esc(b.unit)}</b>${esc(b.topic)}<div>${missTags(b)}${pvBtn(b)} ${okHtml(b)}</div></div>`;
         });
         h += `<span class="add">＋</span></td>`;
       });
@@ -557,6 +632,7 @@ function renderGrid(){
 }
 $('#grid').addEventListener('click', e=>{
   if(e.target.closest('.pv')) return;
+  const ok = e.target.closest('[data-approve]'); if(ok){ doApprove(ok.dataset.approve); return; }
   const chip = e.target.closest('.chip');
   if(chip){ openModal({id:chip.dataset.id}); return; }
   const td = e.target.closest('td.slot');
@@ -605,7 +681,16 @@ function openModal({id,date,slot}){
   $('#mContact').value = b ? b.contact : '';
   $('#mLink').value = b ? b.link : '';
   $('#mNote').value = b ? b.note : '';
+  const ms = (b && b.missing || '').split('、');
+  document.querySelectorAll('.mMiss').forEach(c=>{ c.checked = ms.includes(c.value); c.disabled = !editable; });
   syncLinkBtn();
+  const af = $('#mApproveField'), ab = $('#mApproveBox');
+  if(b && (b.approvedBy || approverName)){
+    af.classList.remove('hidden');
+    ab.innerHTML = b.approvedBy
+      ? `<span class="okbadge">✔ ${esc(b.approvedBy)} OK</span><span>${esc(b.approvedAt||'')}</span><span class="spacer"></span>${approverName ? `<button class="btn" data-unapprove="${esc(b.id)}">撤回核可</button>` : ''}`
+      : `<span>尚未核可${safeUrl(b.link) ? '，請先點「開啟」看預覽' : ''}</span><span class="spacer"></span><button class="btn primary" data-approve="${esc(b.id)}">✔ 核可</button>`;
+  } else af.classList.add('hidden');
   const st = b ? b.status : 'pending';
   document.querySelectorAll('input[name=mStatus]').forEach(r=>r.checked=r.value===st);
   renderSlotPicks($('#mDate').value, b ? b.slots : (slot?[slot]:[]));
@@ -620,6 +705,10 @@ function openModal({id,date,slot}){
 function closeModal(){ $('#overlay').classList.remove('show'); editingId=null; }
 function syncLinkBtn(){ const u=safeUrl($('#mLink').value); const a=$('#mLinkOpen'); a.classList.toggle('hidden',!u); if(u) a.href=u; }
 $('#mLink').addEventListener('input', syncLinkBtn);
+$('#mApproveBox').addEventListener('click', e=>{
+  const a = e.target.closest('[data-approve]'); if(a){ doApprove(a.dataset.approve); return; }
+  const u = e.target.closest('[data-unapprove]'); if(u) doApprove(u.dataset.unapprove, true);
+});
 $('#mDate').onchange=()=>renderSlotPicks($('#mDate').value, selectedSlots());
 $('#mSlots').addEventListener('change', checkConflict);
 $('#mCancel').onclick=closeModal;
@@ -642,7 +731,8 @@ $('#mSave').onclick = async () => {
   const booking = {
     date:$('#mDate').value, unit:$('#mUnit').value, topic:$('#mTopic').value.trim(),
     slots:selectedSlots(), contact:$('#mContact').value.trim(), link:$('#mLink').value.trim(), note:$('#mNote').value.trim(),
-    status: document.querySelector('input[name=mStatus]:checked')?.value || 'pending'
+    status: document.querySelector('input[name=mStatus]:checked')?.value || 'pending',
+    missing: [...document.querySelectorAll('.mMiss:checked')].map(c=>c.value).join('、')
   };
   const miss = [!booking.date&&'發文日期', !booking.unit&&'需求單位', !booking.topic&&'曝光主題', !booking.slots.length&&'平台／時段'].filter(Boolean);
   if(miss.length){ showResult(false,'還有欄位沒填', '請填寫：'+miss.join('、')); return; }
@@ -659,7 +749,7 @@ $('#mSave').onclick = async () => {
     } else {
       await api('create',{booking});
       closeModal();
-      showResult(true,'預約成功！', `<b>日期</b>：${fmtDate(booking.date)}<br><b>單位</b>：${esc(booking.unit)}<br><b>主題</b>：${esc(booking.topic)}<br><b>版位</b>：${booking.slots.map(slotLabel).join('、')}<br><br>` + (isAdmin ? '已加入排程。' : '目前狀態為<b style="color:var(--sand)">待確認</b>，社群組確認後會變成綠色「已排定」。'));
+      showResult(true,'預約成功！', `<b>日期</b>：${fmtDate(booking.date)}<br><b>單位</b>：${esc(booking.unit)}<br><b>主題</b>：${esc(booking.topic)}<br><b>版位</b>：${booking.slots.map(slotLabel).join('、')}<br>` + (booking.missing ? `<b style="color:#B3260E">⚠ ${esc(booking.missing)}：請盡快補齊素材</b><br>` : '') + `<br>` + (isAdmin ? '已加入排程。' : '目前狀態為<b style="color:var(--sand)">待確認</b>，社群組確認後會變成綠色「已排定」。'));
     }
     await reload(true);
   }catch(e){
@@ -729,7 +819,7 @@ function renderList(){
   const rows = filteredList();
   $('#listBody').innerHTML = rows.length ? rows.map(b=>{
     const d=parse(b.date);
-    return `<tr data-id="${esc(b.id)}"><td data-label="日期">${b.date.slice(5).replace('-','/')}（${DOW[d.getDay()]}）</td><td data-label="單位">${esc(b.unit)}</td><td data-label="主題">${esc(b.topic)} ${pvBtn(b)}</td><td data-label="版位">${b.slots.map(slotLabel).join('、')}</td><td data-label="聯絡人">${esc(b.contact)||'－'}</td><td data-label="狀態"><span class="badge b-${b.status}">${STATUS_TXT[b.status]}</span></td></tr>`;
+    return `<tr data-id="${esc(b.id)}"><td data-label="日期">${b.date.slice(5).replace('-','/')}（${DOW[d.getDay()]}）</td><td data-label="單位">${esc(b.unit)}</td><td data-label="主題">${esc(b.topic)} ${missTags(b)}${pvBtn(b)} ${b.approvedBy?`<span class="okbadge">✔ ${esc(b.approvedBy)} OK</span>`:''}</td><td data-label="版位">${b.slots.map(slotLabel).join('、')}</td><td data-label="聯絡人">${esc(b.contact)||'－'}</td><td data-label="狀態"><span class="badge b-${b.status}">${STATUS_TXT[b.status]}</span></td></tr>`;
   }).join('') : '<tr><td colspan="6" style="text-align:center;color:#666;padding:24px">沒有符合條件的預約</td></tr>';
 }
 $('#listBody').addEventListener('click',e=>{ if(e.target.closest('.pv')) return; const tr=e.target.closest('tr[data-id]'); if(tr) openModal({id:tr.dataset.id}); });
@@ -777,7 +867,7 @@ async function exportScheduleXlsx(){
     ws.getRow(1).height=24;
     // 圖例
     ws.getCell(2,12).value='黑字代表已排入系統排程'; ws.getCell(2,12).font={name:F,size:11};
-    ws.getCell(3,12).value='紅字代表待確認（缺圖或缺文）'; ws.getCell(3,12).font={name:F,size:11,color:{argb:'FFFF0000'}};
+    ws.getCell(3,12).value='紅字代表缺圖 or 缺文'; ws.getCell(3,12).font={name:F,size:11,color:{argb:'FFFF0000'}};
     ws.getColumn(12).width=30;
 
     const PL=[{id:'FB-TW',bg:'3B82F6',tx:'FFFFFF',tbg:'BDD7F5',ttx:'1877F2',times:['07:00','12:00','17:00'],showTime:true},
@@ -812,9 +902,9 @@ async function exportScheduleXlsx(){
             if(!inMonth(d)) return;
             const items=list.filter(b=>b.date===ymd(d) && b.slots.includes(slot));
             if(!items.length) return;
-            const txt=items.map(b=>`需求單位：${b.unit}${b.contact?'-'+b.contact:''}\n曝光主題：${b.topic}`).join('\n\n');
+            const txt=items.map(b=>`需求單位：${b.unit}${b.contact?'-'+b.contact:''}\n曝光主題：${b.topic}`+(b.missing?`\n⚠ ${b.missing}`:'')+(b.approvedBy?`\n✔ ${b.approvedBy} OK`:'')).join('\n\n');
             const links=items.map(b=>safeUrl(b.link)).filter(Boolean);
-            const red=items.some(b=>b.status==='pending');
+            const red=items.some(b=>!!b.missing);
             if(links.length){
               const full=txt+'\n▶ 預覽連結';
               c.value={text:full, hyperlink:links[0], tooltip:links[0]};
