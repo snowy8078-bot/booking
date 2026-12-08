@@ -122,6 +122,23 @@
     .row2{grid-template-columns:1fr}
     nav{margin-left:0;width:100%}
   }
+  /* 節日 */
+  .hol{display:block;font-size:10.5px;font-weight:600;line-height:1.35;margin-top:2px;white-space:normal}
+  .hol .h{display:inline-block;margin:1px 2px 0 0}
+  .h.off{color:#C0392B} .h.tw{color:#7A6230} .h.intl{color:#6E7772;font-weight:500} .h.avi{color:#1F5F8B}
+  .offtag{display:inline-block;background:#C0392B;color:#fff;border-radius:3px;font-size:9.5px;padding:0 3px;margin-right:3px;font-weight:700;vertical-align:1px}
+  .grid thead th.offday{background:#FBE3DF}
+  .grid thead th.offday.today{background:var(--green)}
+  .grid thead th.today .h{color:#fff}
+  .month td.offday .dnum{color:#C0392B}
+  .month td.offday{background:#FFF6F4}
+  .month .hol{margin:-1px 0 3px}
+  .day-tabs button.off:not(.sel) b{color:#C0392B}
+  .day-hol{background:#fff;border:1px solid var(--line);border-radius:8px;padding:7px 12px;margin-bottom:10px;font-size:13px}
+  .day-hol .h{font-size:13px;margin-right:8px}
+  .lg-off::before{background:#C0392B} .lg-avi::before{content:'✈' !important;background:none !important;color:#1F5F8B;width:auto !important;height:auto !important}
+  .hol-toggle{font-size:13px;color:var(--g50);display:flex;align-items:center;gap:4px}
+  body.hide-intl .h.intl{display:none}
   /* 月檢視 */
   .mode-switch{display:inline-flex;border:1px solid var(--green);border-radius:6px;overflow:hidden}
   .mode-switch button{border:none;background:#fff;color:var(--green);padding:7px 12px;font-size:13px;cursor:pointer;font-weight:600}
@@ -271,7 +288,8 @@
       <input type="date" id="jumpDate" title="跳到指定日期">
       <button class="btn" id="reloadBtn" title="重新整理">⟳</button>
       <span class="spacer"></span>
-      <div class="legend"><span class="lg-m">缺資料</span><span class="lg-p">待確認</span><span class="lg-a">已排定</span><span class="lg-r">退回</span></div>
+      <label class="hol-toggle"><input type="checkbox" id="showIntl" checked> 國際節日</label>
+      <div class="legend"><span class="lg-off">放假</span><span class="lg-avi">航空</span><span class="lg-m">缺資料</span><span class="lg-p">待確認</span><span class="lg-a">已排定</span><span class="lg-r">退回</span></div>
       <button class="btn primary" id="newBooking">＋ 新增預約</button>
       <button class="approve-toggle" id="approveToggle">主管核可</button>
       <label class="admin-toggle"><input type="checkbox" id="adminMode"> 社群組管理模式</label>
@@ -610,8 +628,9 @@ function renderDay(){
   const today = ymd(new Date());
   let h = '<div class="day-tabs">' + weekDays().map(d=>{
     const k=ymd(d), n=db.bookings.some(b=>b.date===k && b.status!=='rejected');
-    return `<button data-day="${k}" class="${k===selDay?'sel':''} ${k===today?'today':''}">${DOW[d.getDay()]}<b>${d.getDate()}</b><span class="dot ${n?'':'none'}"></span></button>`;
+    return `<button data-day="${k}" class="${k===selDay?'sel':''} ${k===today?'today':''} ${isOff(k)?'off':''}">${DOW[d.getDay()]}<b>${d.getDate()}</b><span class="dot ${n?'':'none'}"></span></button>`;
   }).join('') + '</div>';
+  if(holOf(selDay).length) h += `<div class="day-hol">${isOff(selDay)?'<span class="offtag">放假</span>':''}${holHtml(selDay,'')}</div>`;
   PLATFORMS.forEach(p=>{
     h += `<div class="pcard"><div class="ph ${p.cls}">${p.id}</div>`;
     p.times.forEach(t=>{
@@ -635,6 +654,62 @@ $('#dayView').addEventListener('click', e=>{
   const bb = e.target.closest('.book-btn'); if(bb) openModal({date:bb.dataset.date, slot:bb.dataset.slot});
 });
 
+/* =========================================================
+   節日資料：台灣放假日（人事總處 2026、2027 辦公日曆表）、
+   台灣節日、國際節日、航空相關紀念日
+   t: off=台灣放假  tw=台灣節日  intl=國際節日  avi=航空
+   ========================================================= */
+const HOL_FIXED = [
+  ['01-01','元旦','off'],['02-28','和平紀念日','off'],['04-04','兒童節','off'],['05-01','勞動節','off'],
+  ['09-28','教師節','off'],['10-10','國慶日','off'],['10-25','臺灣光復節','off'],['12-25','行憲紀念日','off'],
+  ['08-08','父親節','tw'],
+  ['02-14','情人節','intl'],['03-08','婦女節','intl'],['03-14','白色情人節','intl'],['04-01','愚人節','intl'],
+  ['04-22','世界地球日','intl'],['09-27','世界旅遊日','intl'],['10-31','萬聖節','intl'],['11-11','雙11','intl'],
+  ['12-24','平安夜','intl'],['12-25','聖誕節','intl'],['12-31','跨年夜','intl'],
+  ['04-26','世界機師日','avi'],['05-14','星空聯盟成立日','avi'],['05-24','航空維修技師日','avi'],
+  ['05-31','國際空服員日','avi'],['06-18','長榮加入星空聯盟','avi'],['07-01','長榮航空首航紀念日','avi'],
+  ['08-19','美國國家航空日','avi'],['10-20','國際航管員日','avi'],['12-07','國際民航日','avi'],
+  ['12-17','萊特兄弟首飛紀念日','avi'],
+];
+// 農曆與節氣（依年份）
+const HOL_YEAR = {
+  2026:[['02-15','小年夜','off'],['02-16','除夕','off'],['02-17','春節','off'],['02-18','初二','off'],['02-19','初三','off'],
+        ['03-03','元宵節','tw'],['04-05','清明節','off'],['06-19','端午節','off'],['08-19','七夕','tw'],['08-27','中元節','tw'],
+        ['09-25','中秋節','off'],['10-18','重陽節','tw'],['12-22','冬至','tw']],
+  2027:[['02-04','小年夜','off'],['02-05','除夕','off'],['02-06','春節','off'],['02-07','初二','off'],['02-08','初三','off'],
+        ['02-20','元宵節','tw'],['04-05','清明節','off'],['06-09','端午節','off'],['08-08','七夕','tw'],['08-16','中元節','tw'],
+        ['09-15','中秋節','off'],['10-08','重陽節','tw'],['12-22','冬至','tw']],
+  2028:[['01-25','除夕','off'],['01-26','春節','off'],['02-09','元宵節','tw'],['04-04','清明節','off'],['05-28','端午節','off'],
+        ['08-26','七夕','tw'],['09-03','中元節','tw'],['10-03','中秋節','off'],['10-26','重陽節','tw']],
+};
+// 補假（政府行政機關辦公日曆表）
+const MAKEUP = ['2026-02-20','2026-02-27','2026-04-03','2026-04-06','2026-10-09','2026-10-26',
+                '2027-02-09','2027-02-10','2027-03-01','2027-04-06','2027-04-30','2027-10-11','2027-12-24','2027-12-31'];
+const holCache = {};
+function nthWeekday(y,m,wd,n){ const d=new Date(y,m,1); const add=(wd-d.getDay()+7)%7 + (n-1)*7; d.setDate(1+add); return d; }
+function holidaysOfYear(y){
+  if(holCache[y]) return holCache[y];
+  const map={}; const add=(k,n,t)=>{ (map[k]=map[k]||[]).push({n,t}); };
+  HOL_FIXED.forEach(([md,n,t])=>add(`${y}-${md}`,n,t));
+  (HOL_YEAR[y]||[]).forEach(([md,n,t])=>add(`${y}-${md}`,n,t));
+  add(ymd(nthWeekday(y,4,0,2)),'母親節','tw');
+  const tg=nthWeekday(y,10,4,4); add(ymd(tg),'感恩節','intl');
+  const bf=new Date(tg); bf.setDate(bf.getDate()+1); add(ymd(bf),'黑色星期五','intl');
+  MAKEUP.filter(d=>d.startsWith(y+'-')).forEach(d=>add(d,'補假','off'));
+  return holCache[y]=map;
+}
+function holOf(k){ return holidaysOfYear(+k.slice(0,4))[k] || []; }
+function isOff(k){ return holOf(k).some(h=>h.t==='off'); }
+function holHtml(k, cls){
+  const hs=holOf(k); if(!hs.length) return '';
+  const order={off:0,avi:1,tw:2,intl:3};
+  return `<span class="${cls||'hol'}">`+hs.slice().sort((a,b)=>order[a.t]-order[b.t]).map(h=>`<span class="h ${h.t}">${h.t==='avi'?'✈ ':''}${esc(h.n)}</span>`).join('')+'</span>';
+}
+function showIntl(){ return !document.body.classList.contains('hide-intl'); }
+try{ if(localStorage.getItem('bk-hide-intl')==='1') document.body.classList.add('hide-intl'); }catch(_){}
+$('#showIntl').checked = showIntl();
+$('#showIntl').onchange = e => { document.body.classList.toggle('hide-intl', !e.target.checked); try{ localStorage.setItem('bk-hide-intl', e.target.checked?'0':'1'); }catch(_){} };
+
 let calMode = 'week', calMonth = new Date(); calMonth.setDate(1);
 const PF = {'FB-TW':'FB','FB-GLOBAL':'GL','IG':'IG','抖音':'DY','YT':'YT'};
 const PFTXT = {'FB':'FB','GL':'GLB','IG':'IG','DY':'抖','YT':'YT'};
@@ -657,8 +732,8 @@ function renderMonth(){
     for(let i=0;i<7;i++){
       const k=ymd(d), out=d.getMonth()!==m, wk=i>=5;
       const items=db.bookings.filter(b=>b.date===k).sort((a,b)=>order(a)-order(b));
-      h+=`<td data-date="${k}" class="${out?'out':''} ${wk?'wkend':''} ${k===today?'today':''}"><span class="dnum">${d.getDate()}</span>${items.map(mchip).join('')}</td>`;
-      if(!out && items.length) lh+=`<div class="mlist-day"><h4>${d.getMonth()+1}/${d.getDate()}（${DOW[d.getDay()]}）</h4>${items.map(mchip).join('')}</div>`;
+      h+=`<td data-date="${k}" class="${out?'out':''} ${wk?'wkend':''} ${k===today?'today':''} ${isOff(k)?'offday':''}"><span class="dnum">${d.getDate()}</span>${holHtml(k)}${items.map(mchip).join('')}</td>`;
+      if(!out && (items.length || holOf(k).some(x=>x.t!=='intl'))) lh+=`<div class="mlist-day"><h4>${d.getMonth()+1}/${d.getDate()}（${DOW[d.getDay()]}） ${holHtml(k)}</h4>${items.map(mchip).join('')}</div>`;
       d.setDate(d.getDate()+1);
     }
     h+='</tr>';
@@ -693,7 +768,7 @@ function renderGrid(){
   let h = '<thead><tr><th colspan="2">平台／時段</th>';
   days.forEach(d=>{
     const k=ymd(d), wk=d.getDay()===0||d.getDay()===6;
-    h += `<th class="${k===today?'today':''} ${wk?'wkend':''}">${d.getMonth()+1}月${d.getDate()}日<span class="dow">星期${DOW[d.getDay()]}</span></th>`;
+    h += `<th class="${k===today?'today':''} ${wk?'wkend':''} ${isOff(k)?'offday':''}">${d.getMonth()+1}月${d.getDate()}日<span class="dow">星期${DOW[d.getDay()]}</span>${holHtml(k)}</th>`;
   });
   h += '</tr></thead><tbody>';
   PLATFORMS.forEach(p=>{
@@ -968,8 +1043,21 @@ async function exportScheduleXlsx(){
       const inMonth=d=>d.getMonth()===m;
       // 日期列
       ws.mergeCells(r,2,r,3); ws.getCell(r,2).value='日期'; style(ws.getCell(r,2),{bold:true,bg:'EEEEEE'});
-      days.forEach((d,i)=>{ const c=ws.getCell(r,4+i); if(inMonth(d)) c.value=`${d.getMonth()+1}月${d.getDate()}日`; style(c,{bold:true,bg:'EEEEEE'}); });
-      ws.getRow(r).height=24; r++;
+      let hasHol=false;
+      days.forEach((d,i)=>{
+        const c=ws.getCell(r,4+i), k=ymd(d);
+        if(inMonth(d)){
+          const hs=holOf(k).filter(h=>showIntl() || h.t!=='intl');
+          if(hs.length){
+            hasHol=true;
+            c.value={richText:[{text:`${d.getMonth()+1}月${d.getDate()}日\n`,font:{name:F,size:11,bold:true}},
+              {text:hs.map(h=>(h.t==='avi'?'✈':'')+h.n).join('・'),font:{name:F,size:9,bold:isOff(k),color:{argb:isOff(k)?'FFC0392B':(hs.some(h=>h.t==='avi')?'FF1F5F8B':'FF666666')}}}]};
+          } else c.value=`${d.getMonth()+1}月${d.getDate()}日`;
+        }
+        style(c,{bold:true,bg:isOff(k)&&inMonth(d)?'FBE3DF':'EEEEEE'});
+        if(c.value && c.value.richText) c.font=undefined;
+      });
+      ws.getRow(r).height=hasHol?40:24; r++;
       // 主視覺列
       ws.mergeCells(r,2,r,3); ws.getCell(r,2).value='主視覺';
       for(let c=2;c<=10;c++) style(ws.getCell(r,c),{bold:true,bg:'EBD397'});
